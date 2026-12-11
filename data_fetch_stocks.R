@@ -85,3 +85,20 @@ returns <- data.frame(
 data <- merge(returns, ff, by = "Date")
 
 data <- na.omit(data)
+
+# Until here we are done for the data matrix
+
+data[,2:101] <- data[, 2:101] - data[[104]] 
+# is das hier real?? - ist das spalte minus spalte check later double
+# Werden die richtigen daten voneinander abgezogen?
+
+data
+
+excess_returns <- as.matrix(data[, 2:101])
+fit <- lm(excess_returns ~ `Mkt-RF`, data = data)
+fit_full <- lm(excess_returns ~ `Mkt-RF` + SMB + HML, data = data)
+summary(fit_full)
+
+
+# M estimator regresion
+# MM estimator regression
