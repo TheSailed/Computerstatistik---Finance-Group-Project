@@ -14,10 +14,11 @@ linkcolor: black
 citecolor: blue
 urlcolor: blue
 header-includes:
+- \usepackage{float}
 - '\providecommand{\doi}[1]{}'
 - '\renewcommand{\doi}[1]{\textsc{doi}: \href{https://doi.org/#1}{\nolinkurl{#1}}}'
 - '\usepackage{etoolbox}'
-- '\apptocmd{\endabstract}{\vfill\noindent\small\textbf{Acknowledgments:} If we use an AI mention here as an aknowledgment, for me it is Gemini for spelling, reformulation and grammatical improvments}{}{}'
+- '\apptocmd{\endabstract}{\vfill\noindent\small\textbf{Acknowledgments:} During the preparation of this work, the authors used Google Gemini to assist with spelling, phrasing and grammatical refinements.}{}{}'
 output: 
   pdf_document:
     number_sections: true
@@ -35,11 +36,13 @@ knitr::opts_chunk$set(echo = TRUE)
 options(width = 80)
 solution <- FALSE
 # Libraries
-packages <- c("dplyr", "quantmod", "ucimlrepo", "frenchdata")
+packages <- c("dplyr", "quantmod", "ucimlrepo", "frenchdata",
+              "robustbase", "MVN")
 for (pkg in packages) {
   if (!require(pkg, character.only = TRUE)) install.packages(pkg); 
   library(pkg, character.only = TRUE)
 }
+set.seed(67)
 ```
 
 # Introduction
@@ -80,11 +83,148 @@ The sum $\alpha + \beta$ governs the persistence of volatility shocks, values cl
 
 [@fama1993]
 
-# Data & Methodology 
+# Data & Methodology
 
-## Data (MAX)
+This section provides insight into the underlying datasets, their sources, and the preprocessing steps applied, as well as the mathematical methodology used to generate our results, ensuring that the conducted analysis is fully reproducible.
 
- need to mention how data code and the train test split
+## Data
+
+In this research, two distinct daily data sources are used that were later merged and subset into a train dataset and a test dataset on which final model evaluation has been conducted.
+
+### Financial Data
+
+The first data source is Yahoo! Finance (for Academic use under Yahoo’s terms), from which daily adjusted closing prices for 100 distinct equities were retrieved using the R package `quantmod` over the sample period from January 1, 2020, to October 30, 2026. The complete list of selected assets, categorized by industry sector, is provided in Appendix A.
+
+```{r, echo = TRUE, results = 'hide', message = FALSE, warning = FALSE}
+tickers <- c(
+  # 1. AI & Data Infrastructure
+  "NVDA", "MSFT", "GOOGL", "AMZN", "META", "AVGO", "AMD", "ORCL", "SAP", "SMCI",
+  # 2. Consumer Staples
+  "PG", "KO", "PEP", "WMT", "COST", "PM", "MO", "MDLZ", "CL", "TGT",
+  # 3. Healthcare & Biotech
+  "LLY", "JNJ", "ABBV", "PFE", "MRK", "UNH", "TMO", "ABT", "AMGN", "DHR",
+  # 4. Financials & Banking
+  "JPM", "BAC", "WFC", "C", "GS", "MS", "V", "MA", "AXP", "BLK",
+  # 5. Technology Hardware & Software
+  "AAPL", "CRM", "ADBE", "INTC", "CSCO", "QCOM", "TXN", "IBM", "NOW", "PANW",
+  # 6. Industrials & Aerospace
+  "CAT", "GE", "HON", "BA", "LMT", "RTX", "DE", "UNP", "UPS", "MMM",
+  # 7. Consumer Discretionary
+  "TSLA", "HD", "NKE", "MCD", "SBUX", "LOW", "BKNG", "TJX", "CMG", "MAR",
+  # 8. Energy & Oil
+  "XOM", "CVX", "COP", "SLB", "EOG", "MPC", "PSX", "VLO", "OXY", "HAL",
+  # 9. Communication Services & Entertainment
+  "NFLX", "DIS", "CMCSA", "T", "VZ", "TMUS", "LYV", "TTWO", "SPOT", "CHTR",
+  # 10. Utilities & Real Estate
+  "NEE", "DUK", "SO", "AEP", "SRE", "PLD", "AMT", "CCI", "EQIX", "O"
+)
+
+stopifnot(length(unique(tickers)) == 100)
+start_date <- "2020-01-01"
+end_date <- "2026-10-30"
+df_prices <- do.call(merge, 
+                     lapply(tickers, \(x) 
+                            Ad(getSymbols(x, from = start_date,
+                                          to = end_date,
+                                          auto.assign = FALSE))))
+colnames(df_prices) <- tickers
+df_prices <- data.frame(Date = index(df_prices), coredata(df_prices))
+df_prices <- na.omit(df_prices)
+df_prices$Date <- as.Date(df_prices$Date)
+```
+
+For the underlying modelling and analysis we are not interested in predicting raw asset price levels but rather in identifying the common factors driving asset returns and examining how individual stocks and industry sectors relate to these drivers. It is worth noting that the equities in our sample were not selected purely at random. Rather, all 100 stocks were required to be publicly listed from the beginning of the observation window onward to ensure a balanced panel free of missing values. Accordingly, we construct our daily return dataset by computing the simple daily return for each asset $i$ at trading day $t$:
+
+$$R_{i,t} = \frac{S_{i,t}}{S_{i,t-1}} - 1$$
+
+where $S_{i,t}$ denotes the adjusted closing price of asset $i$ on day $t$. As widely documented in the empirical finance literature, daily equity returns deviate substantially from normality and exhibit pronounced heavy tails.
+
+```{r, echo = TRUE}
+prices <- df_prices[, -1]
+returns <- data.frame(
+  Date = df_prices$Date[-1],
+  prices[-1, ] / prices[-nrow(prices), ] - 1
+)
+```
+
+To provide visual insight into this departure from multivariate normality, we construct a $\chi^2$ Q-Q plot of the squared Mahalanobis distances computed using robust Minimum Covariance Determinant (MCD) estimators, as illustrated in the figure below.
+
+```{r qq-mahalanobis, echo = TRUE, fig.cap = "Robust Multivariate Q-Q Plot of Daily Stock Returns", fig.align = "center", fig.pos = "H"}
+set.seed(67)
+R_mat <- as.matrix(returns[, -1])
+mcd_fit <- covMcd(R_mat)
+d2_robust <- mahalanobis(R_mat, center = mcd_fit$center, cov = mcd_fit$cov)
+
+p <- ncol(R_mat)
+n <- nrow(R_mat)
+theo_q <- qchisq(ppoints(n), df = p)
+emp_q  <- sort(d2_robust)
+
+plot(theo_q, emp_q,
+     pch = 16, cex = 0.6, col = "blue",
+     xlab = expression(paste("Theoretical ", chi[100]^2, " Quantiles")),
+     ylab = "Robust Squared Mahalanobis Distance (MCD)")
+abline(0, 1, col = "red", lwd = 2, lty = 2)
+grid()
+```
+
+From this figure, it is clear that the joint returns do not follow a multivariate normal distribution, exhibiting substantially heavier tail density than theoretical quantiles predict. Nonetheless, to formally confirm this visual evidence, we perform Royston's multivariate extension of the Shapiro-Wilk normality test [@royston1983; @royston1992] on the return matrix $\mathbf{R} \in \mathbb{R}^{T \times 100}$ under the following hypotheses:
+
+$$
+\begin{aligned}
+H_0 &: \mathbf{r}_t \sim \mathcal{N}_{100}(\boldsymbol{\mu}, \boldsymbol{\Sigma}) \quad \text{(the daily asset returns follow a joint multivariate normal distribution)} \\
+H_1 &: \mathbf{r}_t \nsim \mathcal{N}_{100}(\boldsymbol{\mu}, \boldsymbol{\Sigma}) \quad \text{(the daily asset returns deviate from joint multivariate normality)}
+\end{aligned}
+$$
+
+```{r, echo = TRUE}
+royston_test <- mvn(data = R_mat, mvn_test = "royston")
+res <- royston_test$multivariate_normality
+res$MVN <- gsub("[^[:ascii:]]", "", res$MVN, perl = TRUE)
+trimws(res$MVN) -> res$MVN
+res
+```
+
+Here one can observe that given the sample and a significance level of $\alpha = 0.05$ we reject the null Hypothesis. Now one might raise the question of whether these extreme tail observations should simply be omitted to obtain a cleaner, approximately normal, representation of the underlying return generating process. However, discarding heavy tails in financial return series is neither economically justified nor statistically sound for three primary reasons:
+
+1. **Tail Events Carry Essential Economic Information:** In equity markets, extreme return realizations are rarely measurement errors; rather, they reflect genuine macroeconomic shocks, liquidity crises, earnings surprises, and systemic risk regimes. Removing these days would artificially suppress empirical volatility, underestimate systematic risk and distort asset correlations precisely during the periods of market stress that asset-pricing models are designed to explain.
+2. **Selection Bias and Distortion of Expected Returns:** Because financial returns exhibit negative skewness where large downward crashes occur more frequently and severely than upward spikes trimming tail observations introduces severe truncation bias, systematically inflating sample mean returns and misrepresenting true risk-return tradeoff.
+3. **Normality Is Not Required for Linear Regression (OLS):** Crucially, the validity of linear factor models such as the CAPM and the Fama-French three-factor model does not depend on the joint normality of asset returns. Under the Gauss-Markov assumptions specifically linearity in parameters, strict exogeneity ($\mathbb{E}[\boldsymbol{\varepsilon} \mid \mathbf{X}] = \mathbf{0}$), and finite second moments the Ordinary Least Squares (OLS) estimator remains unbiased and consistent even when innovations are heavy-tailed. Furthermore, given our large daily sample size ($T \approx 1700$), the Central Limit Theorem ensures that OLS parameter estimates are asymptotically normal.
+
+Consequently, rather than discarding valuable tail information, we retain the full return series and rely on robust statistical inference within our linear factor regressions.
+
+### Fama-French Factor Data
+
+The second data source is the Kenneth R. French Data Library (freely available for academic research, with no formal license stated), from which the daily Fama-French three-factor series was retrieved using the R package `frenchdata` over the sample period from January 1, 2020, to October 30, 2026. This dataset provides the daily market excess return ($\text{Mkt-RF}$), the size factor ($\text{SMB}$), the value factor ($\text{HML}$) and the risk-free rate ($\text{RF}$) required to construct excess asset returns ($R_{i,t} - R_{f,t}$). Because the raw figures in the library are reported in percentage terms all factor series are divided by $100$ to express them in decimal form.
+
+```{r, echo = TRUE, results = 'hide', message = FALSE, warning = FALSE}
+ff_3_daily_raw <- download_french_data("Fama/French 3 Factors [Daily]")
+ff_3_daily <- as.data.frame(ff_3_daily_raw$subsets$data[[1]])
+ff_3_daily$date <- as.Date(as.character(ff_3_daily$date), format = "%Y%m%d")
+factor_cols_names <- c("Date", "Mkt-RF", "SMB", "HML", "RF")
+names(ff_3_daily) <- factor_cols_names
+factor_cols <- c("Mkt-RF", "SMB", "HML", "RF")
+for (col in factor_cols) {
+  ff_3_daily[[col]] <- ff_3_daily[[col]] / 100
+}
+ff <- ff_3_daily[ff_3_daily$Date >= as.Date(start_date) & ff_3_daily$Date <= as.Date(end_date), ]
+rownames(ff) <- NULL
+```
+
+### Modelling Data & Train-Test Split
+
+
+Having collected both datasets, we merge the daily equity return series with the Fama-French factor series by trading date to construct our unified modeling dataset. We then subtract the daily riskfree rate from each assets return series to obtain the daily excess returns ($R_{i,t} - R_{f,t}$) used throughout the subsequent empirical analysis. Finally, to evaluate out-of-sample predictive accuracy without introducing lookahead bias, we partition the time series chronologically into a training set (the first 80% of trading days) and a test set (the remaining 20% of trading days).
+
+```{r, echo = TRUE}
+data <- merge(returns, ff, by = "Date")
+data <- na.omit(data)
+data[,2:101] <- data[, 2:101] - data[[105]]
+split_idx  <- floor(0.8 * nrow(data))
+train_data <- data[1:split_idx, ]
+test_data  <- data[(split_idx + 1):nrow(data), ]
+```
+
 
 ## Methodology(ANTON)
 
