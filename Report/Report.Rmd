@@ -1,7 +1,9 @@
 ---
 title: "Working Title"
 subtitle: "Project Paper"
-author: "Maximilian Trentini - 11916686"
+author: |
+  Maximilian Trentini - 11916686 \
+  Anton Pühringer - 12414573
 date: "`r Sys.Date()`"
 abstract: |
   This paper investigates 
@@ -33,7 +35,10 @@ output:
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
-options(width = 80)
+options(
+  width = 80,
+  repos = c(CRAN = "https://cloud.r-project.org")
+)
 solution <- FALSE
 # Libraries
 packages <- c("dplyr", "quantmod", "ucimlrepo", "frenchdata",
@@ -228,6 +233,7 @@ test_data  <- data[(split_idx + 1):nrow(data), ]
 
 
 ## Methodology(ANTON)
+statistical methods, evaluation and criteria, software and reproducability
 
 # Results (Michele)
 
