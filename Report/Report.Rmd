@@ -207,7 +207,8 @@ factor_cols <- c("Mkt-RF", "SMB", "HML", "RF")
 for (col in factor_cols) {
   ff_3_daily[[col]] <- ff_3_daily[[col]] / 100
 }
-ff <- ff_3_daily[ff_3_daily$Date >= as.Date(start_date) & ff_3_daily$Date <= as.Date(end_date), ]
+ff <- ff_3_daily[ff_3_daily$Date >= 
+                   as.Date(start_date) & ff_3_daily$Date <= as.Date(end_date), ]
 rownames(ff) <- NULL
 ```
 
