@@ -81,7 +81,7 @@ The sum $\alpha + \beta$ governs the persistence of volatility shocks, values cl
 
 ## The Capital Asset Pricing Model(CAPM) (JONI Theoretical summary)
 
-TEST,TEST XD
+TEST,TEST XD ....
 
 [@sharpe1964]
 
