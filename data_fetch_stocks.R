@@ -92,5 +92,3 @@ data[,2:101] <- data[, 2:101] - risk_free_rate
 
 
 saveRDS(data, "data_stocks")
-
-

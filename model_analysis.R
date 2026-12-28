@@ -23,7 +23,7 @@ p_vals <- sapply(s_full, function(x) x$coefficients[, "Pr(>|t|)"])
 p_vals
 rowSums(p_vals < alpha)
 # Every Mkt-Rf coefficient is significant, almost every HML one is significant
-# and only 64 SMB coefficients are significant
+# and only 67 SMB coefficients are significant
 
 # Now we look at the distribution of the R squared values of each regression
 r_squared_vals <- sapply(s_full, function(x) x$r.squared)
@@ -39,14 +39,14 @@ anova(fit_full, fit, test = "Wilks")
 ncol(test_data)
 
 # Testing the models on the test dataset
-pred_vals <- predict(fit, newdata = test_data[102:105])
-pred_vals_full <- predict(fit_full, newdata = test_data[102:105])
+pred_vals <- unlist(predict(fit, newdata = test_data[102:105]))
+pred_vals_full <- unlist(predict(fit_full, newdata = test_data[102:105]))
 
-true_vals <- test_data[2:101]
-head(pred_vals)
-head(true_vals)
 
-MSE <- sum((pred_vals - true_vals)^2)
-MSE_full <- sum((pred_vals_full - true_vals)^2)
+# TODO: Calculate MSE properly
+true_vals <- unlist(test_data[2:101])
+
+MSE <- mean((pred_vals - true_vals)^2)
+MSE_full <- mean((pred_vals_full - true_vals)^2)
 MSE
 MSE_full
