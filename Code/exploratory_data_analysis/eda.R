@@ -105,7 +105,7 @@ factor_cols |>
       bty = "n",
       cex = 0.85
     )
-  })
+  }) |> invisible()
 
 par(old_par)
 

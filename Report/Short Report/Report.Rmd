@@ -1,0 +1,421 @@
+---
+title: "Working Title"
+subtitle: "Project Paper"
+author: |
+  Maximilian Trentini - 11916686 \
+  Anton Pühringer - 12414573
+date: "`r Sys.Date()`"
+bibliography: references.bib
+biblio-style: plainnat
+biblio-title: References
+natbiboptions: "numbers,square"
+colorlinks: true
+linkcolor: black
+citecolor: blue
+urlcolor: blue
+header-includes:
+- \usepackage{float}
+- '\providecommand{\doi}[1]{}'
+- '\renewcommand{\doi}[1]{\textsc{doi}: \href{https://doi.org/#1}{\nolinkurl{#1}}}'
+output: 
+  pdf_document:
+    number_sections: true
+    citation_package: natbib
+---
+
+\vspace*{\fill}
+\noindent\small\textbf{Acknowledgments:} During the preparation of this work, the authors used Google Gemini to assist with spelling, phrasing and grammatical refinements.
+
+\newpage
+\tableofcontents
+\newpage
+\listoffigures
+\newpage
+\listoftables
+\newpage
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  fig.pos = "H",
+  out.extra = ""
+)
+knitr::opts_chunk$set(echo = TRUE)
+options(
+  width = 80,
+  repos = c(CRAN = "https://cloud.r-project.org")
+)
+solution <- FALSE
+# Libraries
+packages <- c("dplyr", "quantmod", "frenchdata",
+              "robustbase", "MVN", "rrcov", "zoo")
+for (pkg in packages) {
+  if (!require(pkg, character.only = TRUE)) install.packages(pkg); 
+  library(pkg, character.only = TRUE)
+}
+set.seed(67)
+```
+
+# Data
+
+In the following, we provide insight into the sourcing of the raw data, as well as the transformations and merges applied to create the final datasets used for exploratory data analysis, outlier identification, modeling and model performance evaluation.
+
+## Raw data
+
+The data used for this project and the subsequent analysis consist of the adjusted closing prices of 100 selected equities, sourced from Yahoo! Finance[@yahoo2026] using the `quantmod` package, and the daily Fama-French three factors (Excess Market Return, Small Minus Big, and High Minus Low), sourced from the Kenneth R. French Data Library[@french2026] using the `frenchdata` package.
+
+For both data sources the observations range from January 1, 2020, to October 30, 2026. This is not an arbitrarily chosen window, as all selected equities were traded throughout this period; consequently, no missing observations are present in either the raw data files or the final datasets used in the subsequent analysis.
+
+```{r, echo = FALSE, include=FALSE}
+
+## This code chunk is the data fetching and merging as provide in the folder Project data.
+## For completeness and transparency it is included in this RMD to give full insight.
+
+## Selected Equities --------
+
+tickers <- c(
+  # 1. AI & Data Infrastructure
+  "NVDA", "MSFT", "GOOGL", "AMZN", "META", "AVGO", "AMD", "ORCL", "SAP", "SMCI",
+  # 2. Consumer Staples
+  "PG", "KO", "PEP", "WMT", "COST", "PM", "MO", "MDLZ", "CL", "TGT",
+  # 3. Healthcare & Biotech
+  "LLY", "JNJ", "ABBV", "PFE", "MRK", "UNH", "TMO", "ABT", "AMGN", "DHR",
+  # 4. Financials & Banking
+  "JPM", "BAC", "WFC", "C", "GS", "MS", "V", "MA", "AXP", "BLK",
+  # 5. Technology Hardware & Software
+  "AAPL", "CRM", "ADBE", "INTC", "CSCO", "QCOM", "TXN", "IBM", "NOW", "PANW",
+  # 6. Industrials & Aerospace
+  "CAT", "GE", "HON", "BA", "LMT", "RTX", "DE", "UNP", "UPS", "MMM",
+  # 7. Consumer Discretionary
+  "TSLA", "HD", "NKE", "MCD", "SBUX", "LOW", "BKNG", "TJX", "CMG", "MAR",
+  # 8. Energy & Oil
+  "XOM", "CVX", "COP", "SLB", "EOG", "MPC", "PSX", "VLO", "OXY", "HAL",
+  # 9. Communication Services & Entertainment
+  "NFLX", "DIS", "CMCSA", "T", "VZ", "TMUS", "LYV", "TTWO", "SPOT", "CHTR",
+  # 10. Utilities & Real Estate
+  "NEE", "DUK", "SO", "AEP", "SRE", "PLD", "AMT", "CCI", "EQIX", "O"
+)
+
+
+ticker_sectors <- data.frame(
+  Ticker = tickers,
+  Sector = rep(
+    c(
+      "AI & Data Infrastructure",
+      "Consumer Staples",
+      "Healthcare & Biotech",
+      "Financials & Banking",
+      "Technology Hardware & Software",
+      "Industrials & Aerospace",
+      "Consumer Discretionary",
+      "Energy & Oil",
+      "Communication Services & Entertainment",
+      "Utilities & Real Estate"
+    ),
+    each = 10
+  ),
+  stringsAsFactors = FALSE
+)
+
+## Chosen start and end date to have no missing values in price series -----
+
+start_date <- as.Date("2020-01-01")
+end_date   <- as.Date("2026-10-30")
+
+## Pull daily prices and calculate daily returns for all tickers ---------
+
+df_prices <- do.call(merge, 
+                     lapply(tickers, \(x) 
+                            Ad(getSymbols(x, from = start_date,
+                                          to = end_date,
+                                          auto.assign = FALSE))))
+colnames(df_prices) <- tickers
+
+df_prices <- data.frame(Date = index(df_prices), coredata(df_prices))
+
+df_prices <- na.omit(df_prices)
+
+df_prices$Date <- as.Date(df_prices$Date)
+prices <- df_prices[, -1]
+returns <- data.frame(
+  Date = df_prices$Date[-1],
+  prices[-1, ] / prices[-nrow(prices), ] - 1
+)
+
+
+## Pull FF-3 Factor daily data --------
+
+ff_3_daily_raw <- download_french_data("Fama/French 3 Factors [Daily]")
+ff_3_daily <- as.data.frame(ff_3_daily_raw$subsets$data[[1]])
+ff_3_daily$date <- as.Date(as.character(ff_3_daily$date), format = "%Y%m%d")
+factor_cols_names <- c("Date", "Mkt-RF", "SMB", "HML", "RF")
+names(ff_3_daily) <- factor_cols_names
+factor_cols <- c("Mkt-RF", "SMB", "HML", "RF")
+for (col in factor_cols) {
+  ff_3_daily[[col]] <- ff_3_daily[[col]] / 100
+}
+ff <- ff_3_daily[ff_3_daily$Date >= 
+                   as.Date(start_date) & ff_3_daily$Date <= as.Date(end_date), ]
+rownames(ff) <- NULL
+
+
+
+## Create Final data frame and train and test split -----
+  
+data <- merge(returns, ff, by = "Date")
+data <- na.omit(data)
+
+
+ticker_cols <- intersect(tickers, names(data))
+data[ticker_cols] <- sweep(data[ticker_cols], 1, data$RF, "-")
+split_idx  <- floor(0.8 * nrow(data))
+
+train_data <- data[1:split_idx, ]
+
+test_data  <- data[(split_idx + 1):nrow(data), ]
+
+
+# Save final data ----
+
+#setwd("./Project_data") 
+
+#save(data, train_data, test_data, df_prices, ticker_sectors, file = "Project_data.RData")
+
+
+```
+
+
+The selected equities and their respective sectors are presented in the figure below.
+
+```{r, echo=FALSE}
+sectors_df <- data.frame(
+  Sector = c(
+    "AI & Data Infrastructure",
+    "Consumer Staples",
+    "Healthcare & Biotech",
+    "Financials & Banking",
+    "Technology Hardware & Software",
+    "Industrials & Aerospace",
+    "Consumer Discretionary",
+    "Energy & Oil",
+    "Communication Services & Entertainment",
+    "Utilities & Real Estate"
+  ),
+  n = rep(10, 10),
+  Tickers = c(
+    "`NVDA`, `MSFT`, `GOOGL`, `AMZN`, `META`, `AVGO`, `AMD`, `ORCL`, `SAP`, `SMCI`",
+    "`PG`, `KO`, `PEP`, `WMT`, `COST`, `PM`, `MO`, `MDLZ`, `CL`, `TGT`",
+    "`LLY`, `JNJ`, `ABBV`, `PFE`, `MRK`, `UNH`, `TMO`, `ABT`, `AMGN`, `DHR`",
+    "`JPM`, `BAC`, `WFC`, `C`, `GS`, `MS`, `V`, `MA`, `AXP`, `BLK`",
+    "`AAPL`, `CRM`, `ADBE`, `INTC`, `CSCO`, `QCOM`, `TXN`, `IBM`, `NOW`, `PANW`",
+    "`CAT`, `GE`, `HON`, `BA`, `LMT`, `RTX`, `DE`, `UNP`, `UPS`, `MMM`",
+    "`TSLA`, `HD`, `NKE`, `MCD`, `SBUX`, `LOW`, `BKNG`, `TJX`, `CMG`, `MAR`",
+    "`XOM`, `CVX`, `COP`, `SLB`, `EOG`, `MPC`, `PSX`, `VLO`, `OXY`, `HAL`",
+    "`NFLX`, `DIS`, `CMCSA`, `T`, `VZ`, `TMUS`, `LYV`, `TTWO`, `SPOT`, `CHTR`",
+    "`NEE`, `DUK`, `SO`, `AEP`, `SRE`, `PLD`, `AMT`, `CCI`, `EQIX`, `O`"
+  )
+)
+
+knitr::kable(
+  sectors_df,
+  caption = "Selected equities and their respective sectors.",
+  align = c("l", "r", "l"),
+  booktabs = TRUE
+)
+```
+
+## Daily Returns Data, Fama-French Data \& Final Dataset Creation
+
+The scope of this project is the investigation of returns of equities and simple industry portfolios. For this, we use the adjusted closing prices and calculate simple returns for each of the underlying assets. For example, the return of company $j$ at an arbitrary positive time $t$ is given by $r_{t,j} = \frac{P_{t,j}}{P_{t-1,j}} - 1$, where $P_{t,j}$ denotes the adjusted closing price of asset $j$ on day $t$ of the sampling period. Because no prior data is available for the first observation, a return cannot be calculated for it and this singular data point is simply omitted.
+
+Following this, we transformed our Fama-French factors and the risk-free rate of return from percentages to decimals by simply dividing every available data point by 100.
+
+Lastly, as we sampled the data ourselves from a selected time period, we are able to join the returns dataframe and the Fama-French factor dataframe together and subtract the risk free rate of return from each daily asset return to obtain the daily excess returns and thus the final dataset used for this study. The resulting dataframe contains 105 columns, where the first column marks the Date of each individual row observation, followed by 100 excess return entries (one for each selected equity), the 3 Fama-French factors, and finally the risk-free rate of return as the last entry.
+
+## Train and Test Split
+
+For the analysis, data exploration and model training, we split the data into a training set and a test set. Specifically, the first $80\%$ of the data is used as the training set, while the last $20\%$ is used as the test set for final out-of-sample model performance evaluation.
+
+
+# Exploratory Data Analysis
+
+This section is dedicated to analyzing the data and allowing the reader a closer look at it, as well as some underlying patterns present in the dataset. For this, we focus solely on the training data, following the guidelines to keep the test set untouched until the final evaluation.
+
+## Daily Sector Returns and Fama-French Factors
+
+First, we are interested in seeing how the data behaves. Because we deal with 100 individual equities and the visual inspection of 100 boxplots would be tedious, we decide to group them together in their respective sectors and treat each sector as an equally weighted portfolio.
+
+```{r, echo = FALSE, fig.cap = "Boxplot of Daily Excess Returns by Sector in the Train Set"}
+
+sector_abbr <- c(
+  "AI & Data Infrastructure"              = "AI/Data",
+  "Consumer Staples"                      = "Staples",
+  "Healthcare & Biotech"                  = "Health",
+  "Financials & Banking"                  = "Fin",
+  "Technology Hardware & Software"        = "Tech",
+  "Industrials & Aerospace"               = "Ind",
+  "Consumer Discretionary"                = "Disc",
+  "Energy & Oil"                          = "Energy",
+  "Communication Services & Entertainment"  = "Comm",
+  "Utilities & Real Estate"               = "Util/RE"
+)
+
+sector_ret <- ticker_sectors$Sector |>
+  unique() |>
+  lapply(\(sec) {
+    cols <- ticker_sectors$Ticker[ticker_sectors$Sector == sec]
+    train_data[cols] |> rowMeans()
+  }) |>
+  setNames(sector_abbr[unique(ticker_sectors$Sector)])
+
+sector_ret |>
+  boxplot(
+    las = 2,
+    cex.axis = 0.85,
+    col = "lightgray",
+    ylab = "Excess Return"
+  )
+
+```
+
+Here, it is visible that the median returns for all portfolios are very close to zero, and all portfolios seem to exhibit relatively fat tails. This is very natural, as financial data tends to be noisy and to exhibit fatter-than-normal tails as well as non-constant variance throughout time, so to speak, volatility regimes. Although this is not the core focus of this study, it is important to keep this in mind when looking at the results later and to give the models enough data to see and potentially learn different behaviors during these regimes.
+
+```{r, echo = FALSE, fig.cap = "Rolling 63 day Market Volatility"}
+# Rolling 63-day annualized market volatility (regimes)
+roll_vol <- rollapply(
+  train_data[["Mkt-RF"]],
+  width = 63,
+  FUN = sd,
+  fill = NA,
+  align = "right"
+) * sqrt(252)
+
+plot(
+  train_data$Date,
+  roll_vol,
+  type = "l",
+  col = "blue",
+  lwd = 2,
+  xlab = "Date",
+  ylab = "Annualized SD"
+)
+
+```
+
+
+The Fama-French factors are closely related to market returns, as they are calculated from key financial data of individual companies and portfolios. Therefore, it is natural to assume that one would also see some deviation from normality in these factors. For this, we visualize the empirical density alongside a normal distribution using the sample mean as an estimator for the underlying mean parameter and the sample variance as an estimator for the population variance.
+
+```{r, echo = FALSE, fig.cap = "Empirical Fama-French Factor Distribution vs. Normal Distribution"}
+
+factor_cols <- c("Mkt-RF", "SMB", "HML")
+old_par <- par(mfrow = c(1, 3), mar = c(4, 4, 3, 1))
+
+factor_cols |>
+  lapply(\(col) {
+    x <- train_data[[col]]
+    d <- density(x)
+    grid_x <- seq(min(x), max(x), length.out = 300)
+    norm_y <- dnorm(grid_x, mean = mean(x), sd = sd(x))
+    
+    plot(
+      d,
+      main = paste(col, "Density vs Normal"),
+      xlab = "Daily",
+      ylim = c(0, max(d$y, norm_y)),
+      lwd = 2,
+      col = "blue"
+    )
+    lines(grid_x, norm_y, col = "red", lwd = 2, lty = 2)
+    grid()
+    legend(
+      "topright",
+      legend = c("Empirical", "Normal"),
+      col = c("blue", "red"),
+      lty = c(1, 2),
+      lwd = 2,
+      bty = "n",
+      cex = 0.85
+    )
+  }) |> invisible()
+
+par(old_par)
+```
+
+Here, it is visible that the empirical data of the Fama-French factors, similar to the return data, exhibit fatter-than-normal tails.
+
+## Linear Relationship Between Asset Returns and the Fama-French Factors
+
+Before beginning the modeling, we are interested in seeing if there is evidence for the existence of a linear relationship between the returns and the Fama-French factors. For this, we take the correlation as a proxy. Here again, we work with equally weighted industry portfolios rather than the 100 individual equities for the simplicity of interpreting the results.
+
+```{r, echo = FALSE}
+sector_mat <- ticker_sectors$Sector |>
+  unique() |>
+  sapply(\(sec) {
+    cols <- ticker_sectors$Ticker[ticker_sectors$Sector == sec]
+    train_data[cols] |> rowMeans()
+  }) |>
+  `colnames<-`(sector_abbr[unique(ticker_sectors$Sector)])
+
+corr_mat <- cbind(sector_mat, train_data[factor_cols]) |>
+  cor() |>
+  (\(m) m[colnames(sector_mat), factor_cols])() |>
+  round(3)
+
+knitr::kable(
+  corr_mat,
+  caption = "Correlations between industry portfolios and Fama-French factors in the Train Set.",
+  align = c("r", "r", "r"),
+  booktabs = TRUE
+)
+```
+
+Here, it is visible that linear relationships of varying strength exist between the sector portfolios and the Fama-French factors, making a comparison between a one-factor and a three-factor linear model particularly interesting. Because these correlations are non-trivial, linear factor modeling is a suitable and usable approach here, providing a structured framework to explain and compare how much of the variation in returns is driven by broad market exposure alone versus additional size and value effects. This is also documented in financial literature [@fama1993].
+
+## Multivariate Theoretical and Empirical Quantiles
+
+As we have seen, there is already some univariate deviation from normality. Nonetheless, we are interested in the data as a whole. For this, we visualize the squared Mahalanobis distance, which under $n$-dimensional normality should result in $\chi^2_n$ quantiles. It is noteworthy that because we do not work with the full dataset, we use the Minimum Covariance Determinant (MCD) to give a robust picture.
+
+```{r mv-qq-plot, echo = FALSE, fig.cap = "Robust Multivariate Q-Q Plot of Daily Stock Returns (Train Data)"}
+
+asset_cols  <- setdiff(names(train_data), c("Date", factor_cols))
+
+R_mat <- train_data[asset_cols] |> as.matrix()
+
+set.seed(67)
+mcd_fit <- R_mat |> covMcd()
+
+d2_robust <- mahalanobis(
+  R_mat,
+  center = mcd_fit$center,
+  cov    = mcd_fit$cov
+)
+
+p <- ncol(R_mat)
+n <- nrow(R_mat)
+
+theo_q <- qchisq(ppoints(n), df = p)
+emp_q  <- d2_robust |> sort()
+
+plot(
+  theo_q,
+  emp_q,
+  pch  = 16,
+  cex  = 0.6,
+  col  = "blue",
+  xlab = expression(paste("Theoretical ", chi[100]^2, " Quantiles")),
+  ylab = "Robust Squared Mahalanobis Distance (MCD)",
+  main = "Multivariate Tail Check: 100 Stocks (Train)"
+)
+abline(0, 1, col = "red", lwd = 2, lty = 2)
+
+```
+
+This visual inspection makes multivariate normality of the assets rather unlikely, as we exhibit extreme tail deviation from the theoretical quantiles.
+
+# Outlier handling
+
+# Modelling
+
+# Ethics, data privacy, bias, and fairness
+
+\newpage
