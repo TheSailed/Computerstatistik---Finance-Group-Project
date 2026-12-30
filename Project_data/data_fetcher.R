@@ -33,6 +33,27 @@ tickers <- c(
   "NEE", "DUK", "SO", "AEP", "SRE", "PLD", "AMT", "CCI", "EQIX", "O"
 )
 
+
+ticker_sectors <- data.frame(
+  Ticker = tickers,
+  Sector = rep(
+    c(
+      "AI & Data Infrastructure",
+      "Consumer Staples",
+      "Healthcare & Biotech",
+      "Financials & Banking",
+      "Technology Hardware & Software",
+      "Industrials & Aerospace",
+      "Consumer Discretionary",
+      "Energy & Oil",
+      "Communication Services & Entertainment",
+      "Utilities & Real Estate"
+    ),
+    each = 10
+  ),
+  stringsAsFactors = FALSE
+)
+
 ## Chosen start and end date to have no missing values in price series -----
 
 start_date <- as.Date("2020-01-01")
@@ -84,7 +105,6 @@ data <- na.omit(data)
 
 ticker_cols <- intersect(tickers, names(data))
 data[ticker_cols] <- sweep(data[ticker_cols], 1, data$RF, "-")
-data$RF <- NULL
 split_idx  <- floor(0.8 * nrow(data))
 
 train_data <- data[1:split_idx, ]
@@ -94,9 +114,9 @@ test_data  <- data[(split_idx + 1):nrow(data), ]
 
 # Save final data ----
 
-# setwd("./Project_data") 
+#setwd("./Project_data") 
 
-# save(data, train_data, test_data, file = "Project_data.RData")
+#save(data, train_data, test_data, df_prices, ticker_sectors, file = "Project_data.RData")
 
 
                               
