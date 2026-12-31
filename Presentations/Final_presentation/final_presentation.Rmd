@@ -1,0 +1,300 @@
+---
+title: "Datapitch - Finance"
+author: |
+  Anton Pühringer - 12414573 \newline
+  Maximilian Trentini - 11916686 \newline
+  Michele Fu Wang - 12347518 \newline
+  Julian Bridi - 12301867 \newline
+  Jonathan Gabriel - 12319994
+date: "05.11.2026"
+output: 
+  beamer_presentation:
+    theme: "Madrid"
+    colortheme: "dolphin"
+    fonttheme: "structurebold"
+classoption: "aspectratio=169"
+header-includes:
+  - \def\insertshortauthor{Group 4}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+packages <- c("dplyr", "quantmod", "frenchdata",
+              "robustbase", "MVN", "rrcov", "zoo")
+for (pkg in packages) {
+  if (!require(pkg, character.only = TRUE)) install.packages(pkg); 
+  library(pkg, character.only = TRUE)
+}
+load("../../Project_data/Project_data.Rdata")
+set.seed(67)
+```
+
+## Agenda
+
+- Focus and research goal
+
+- Data sources, sourcing, and creation of a usable data frame
+
+- Exploratory data analysis
+
+- Why can we employ these models? (Why do linear models work?)
+
+- Outlier handling and further identification
+
+- Modeling and model comparison 
+
+- Further insights
+
+- Summary and conclusion
+
+- **References** (sources, data periods, and licenses)
+
+## Data
+\framesubtitle{Sourcing, handling, and creation of the dataset}
+
+- Daily adjusted closing prices of 100 equities across 10 industry sectors sourced from Jan 1, 2020 - Oct 30, 2026.
+
+\scriptsize
+```{r, echo=FALSE}
+sectors_df <- data.frame(
+  Sector = c(
+    "AI & Data Infrastructure",
+    "Consumer Staples",
+    "Healthcare & Biotech",
+    "Financials & Banking",
+    "Technology Hardware & Software",
+    "Industrials & Aerospace",
+    "Consumer Discretionary",
+    "Energy & Oil",
+    "Communication Services & Entertainment",
+    "Utilities & Real Estate"
+  ),
+  n = rep(10, 10),
+  Tickers = c(
+    "`NVDA`, `MSFT`, `GOOGL`, `AMZN`, `META`, `AVGO`, `AMD`, `ORCL`, `SAP`, `SMCI`",
+    "`PG`, `KO`, `PEP`, `WMT`, `COST`, `PM`, `MO`, `MDLZ`, `CL`, `TGT`",
+    "`LLY`, `JNJ`, `ABBV`, `PFE`, `MRK`, `UNH`, `TMO`, `ABT`, `AMGN`, `DHR`",
+    "`JPM`, `BAC`, `WFC`, `C`, `GS`, `MS`, `V`, `MA`, `AXP`, `BLK`",
+    "`AAPL`, `CRM`, `ADBE`, `INTC`, `CSCO`, `QCOM`, `TXN`, `IBM`, `NOW`, `PANW`",
+    "`CAT`, `GE`, `HON`, `BA`, `LMT`, `RTX`, `DE`, `UNP`, `UPS`, `MMM`",
+    "`TSLA`, `HD`, `NKE`, `MCD`, `SBUX`, `LOW`, `BKNG`, `TJX`, `CMG`, `MAR`",
+    "`XOM`, `CVX`, `COP`, `SLB`, `EOG`, `MPC`, `PSX`, `VLO`, `OXY`, `HAL`",
+    "`NFLX`, `DIS`, `CMCSA`, `T`, `VZ`, `TMUS`, `LYV`, `TTWO`, `SPOT`, `CHTR`",
+    "`NEE`, `DUK`, `SO`, `AEP`, `SRE`, `PLD`, `AMT`, `CCI`, `EQIX`, `O`"
+  )
+)
+
+knitr::kable(
+  sectors_df,
+  align = c("l", "r", "l"),
+  booktabs = TRUE
+)
+```
+\normalsize
+
+## Data (cont.)
+\framesubtitle{Sourcing, handling, and creation of the dataset}
+
+- Daily Fama-French 3-Factor(MKR-RF, SMB, HML) data and risk-free rate of return data sourced from Jan 1, 2020 - Oct 30, 2026.
+
+- Adjusted closing prices are transformed into returns. The return of company $j$ at time $t$ is given by $r_{t,j} = \frac{P_{t,j}}{P_{t-1,j}} - 1$, where $P_{t,j}$ denotes the adjusted closing price of asset $j$ on day $t$ of the sampling period.
+
+- Merging of the Fama-French factor dataset and the return series. The risk-free rate of return is subtracted from the asset returns to create the final dataset.
+
+- The final dataset is then split into training and test sets with an $80\% / 20\%$ split.
+
+## Exploratory Data Analysis
+\framesubtitle{Sector Return Distributions}
+
+- The boxplot of equal-weighted sector portfolios hints towards univariate fat tails in the data.
+
+```{r, echo = FALSE, fig.height = 3, fig.width = 7, out.width = "85%", fig.align = "center"}
+sector_abbr <- c(
+  "AI & Data Infrastructure"              = "AI/Data",
+  "Consumer Staples"                      = "Staples",
+  "Healthcare & Biotech"                  = "Health",
+  "Financials & Banking"                  = "Fin",
+  "Technology Hardware & Software"        = "Tech",
+  "Industrials & Aerospace"               = "Ind",
+  "Consumer Discretionary"                = "Disc",
+  "Energy & Oil"                          = "Energy",
+  "Communication Services & Entertainment"  = "Comm",
+  "Utilities & Real Estate"               = "Util/RE"
+)
+
+sector_ret <- ticker_sectors$Sector |>
+  unique() |>
+  lapply(\(sec) {
+    cols <- ticker_sectors$Ticker[ticker_sectors$Sector == sec]
+    train_data[cols] |> rowMeans()
+  }) |>
+  setNames(sector_abbr[unique(ticker_sectors$Sector)])
+
+sector_ret |>
+  boxplot(
+    las = 2,
+    cex.axis = 0.85,
+    col = "lightgray",
+    ylab = "Excess Return",
+    main = "Boxplot of Daily Excess Returns by Sector in the Train Set"
+  )
+```
+
+## Exploratory Data Analysis
+\framesubtitle{Market Volatility Clustering}
+
+- Variance and standard deviation of the market return exhibit clustered behavior.
+
+```{r,echo = FALSE, fig.height = 3, fig.width = 7, out.width = "85%", fig.align = "center"}
+# Rolling 63-day annualized market volatility (regimes)
+roll_vol <- rollapply(
+  train_data[["Mkt-RF"]],
+  width = 63,
+  FUN = sd,
+  fill = NA,
+  align = "right"
+) * sqrt(252)
+
+plot(
+  train_data$Date,
+  roll_vol,
+  type = "l",
+  col = "blue",
+  lwd = 2,
+  xlab = "Date",
+  ylab = "Annualized SD",
+  main = "Rolling 63-Day Market Volatility"
+)
+
+```
+
+## Exploratory Data Analysis
+\framesubtitle{Fama-French Factor Distributions}
+
+- The Fama-French factors exhibit fatter tails than a normal distribution would suggest.
+
+```{r, echo = FALSE, fig.height = 3.5, fig.width = 9, out.width = "100%", fig.align = "center"}
+
+factor_cols <- c("Mkt-RF", "SMB", "HML")
+old_par <- par(mfrow = c(1, 3), mar = c(4, 4, 3, 1))
+
+factor_cols |>
+  lapply(\(col) {
+    x <- train_data[[col]]
+    d <- density(x)
+    grid_x <- seq(min(x), max(x), length.out = 300)
+    norm_y <- dnorm(grid_x, mean = mean(x), sd = sd(x))
+    
+    plot(
+      d,
+      main = paste(col, "Density vs. Normal"),
+      xlab = "Daily",
+      ylim = c(0, max(d$y, norm_y)),
+      lwd = 2,
+      col = "blue"
+    )
+    lines(grid_x, norm_y, col = "red", lwd = 2, lty = 2)
+    grid()
+    legend(
+      "topright",
+      legend = c("Empirical", "Normal"),
+      col = c("blue", "red"),
+      lty = c(1, 2),
+      lwd = 2,
+      bty = "n",
+      cex = 0.85
+    )
+  }) |> invisible()
+
+par(old_par)
+```
+
+## Exploratory Data Analysis
+\framesubtitle{Multivariate Normality Check}
+
+- Squared Mahalanobis distance of equity excess returns suggests deviation from joint normality.
+
+```{r, echo = FALSE, fig.height = 3, fig.width = 7, out.width = "85%", fig.align = "center"}
+
+asset_cols  <- setdiff(names(train_data), c("Date", factor_cols))
+
+R_mat <- train_data[asset_cols] |> as.matrix()
+
+set.seed(67)
+mcd_fit <- R_mat |> covMcd()
+
+d2_robust <- mahalanobis(
+  R_mat,
+  center = mcd_fit$center,
+  cov    = mcd_fit$cov
+)
+
+p <- ncol(R_mat)
+n <- nrow(R_mat)
+
+theo_q <- qchisq(ppoints(n), df = p)
+emp_q  <- d2_robust |> sort()
+
+plot(
+  theo_q,
+  emp_q,
+  pch  = 16,
+  cex  = 0.6,
+  col  = "blue",
+  xlab = expression(paste("Theoretical ", chi[100]^2, " Quantiles")),
+  ylab = "Robust Squared Mahalanobis Distance (MCD)",
+  main = "Robust Multivariate Q-Q Plot of Daily Stock Returns in the Train Data"
+)
+abline(0, 1, col = "red", lwd = 2, lty = 2)
+
+```
+
+## Exploratory Data Analysis
+\framesubtitle{Factor Correlations}
+
+- Correlation still suggests that there is a linear link between individual excess asset returns and the Fama-French factors.
+
+\scriptsize
+
+```{r, echo = FALSE}
+sector_mat <- ticker_sectors$Sector |>
+  unique() |>
+  sapply(\(sec) {
+    cols <- ticker_sectors$Ticker[ticker_sectors$Sector == sec]
+    train_data[cols] |> rowMeans()
+  }) |>
+  `colnames<-`(sector_abbr[unique(ticker_sectors$Sector)])
+
+corr_mat <- cbind(sector_mat, train_data[factor_cols]) |>
+  cor() |>
+  (\(m) m[colnames(sector_mat), factor_cols])() |>
+  round(3)
+
+knitr::kable(
+  corr_mat,
+  align = c("r", "r", "r"),
+  booktabs = TRUE
+)
+
+```
+
+\normalsize
+
+## Why can we still use linear models
+
+## References
+\footnotesize
+
+**Capital Asset Pricing Model (CAPM)**
+
+* **Foundational Paper:** Sharpe, W. F. (1964). Capital asset prices: A theory of market equilibrium under conditions of risk. *The Journal of Finance*, 19(3), 425--442. \url{https://doi.org/10.1111/j.1540-6261.1964.tb02865.x}
+
+**Fama-French Factor Data**
+
+* **Foundational Paper:** Fama, E. F., & French, K. R. (1993). Common risk factors in the returns on stocks and bonds. *Journal of Financial Economics*, 33(1), 3--56. \url{https://doi.org/10.1016/0304-405X(93)90023-5}
+* **Fama-French 3 Factor Data:** French, K. R. (2026). *Data Library: Fama/French 3 Factors [Daily]*. Tuck School of Business, Dartmouth College. \url{http://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html} (Fetched via R-Package `frenchdata`) \newline
+  *Data used: 1 Jan 2020 - 30 Oct 2026. Freely available; no formal license is stated.*
+
+**Financial Asset Pricing Data**
+
+* **Asset Adjusted Closing Price Data:** Yahoo! Finance. (2026). *Historical Equity Price Data[Daily]*. \url{https://finance.yahoo.com/} (Fetched via R-Package `quantmod`). *Data used: 1 Jan 2020 - 30 Oct 2026. Academic use under Yahoo's terms.*
