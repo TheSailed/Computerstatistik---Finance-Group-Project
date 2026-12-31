@@ -237,7 +237,7 @@ test_data  <- data[(split_idx + 1):nrow(data), ]
 To get the prediction more accurate, the dataset is partitioned sequentially into a training set and a test set using an 80/20 split. Because the observations are ordered chronologically (we start in 2020 uand end in October 2026), the first observations (till august 30th 2025) form the training set, while the remaining observations constitute the test set. Preserving the temporal order prevents future information from leaking into the future model estimation.
 
 ### Model Specification and Estimation
-Model estimation is conducted exclusively on the training set using multivariate multiple linear regression via ordinary least squares (OLS). Let $Y_{i,t}$ denote the excess return of stock $i$ ($i = 1, \dots, 100$) at observation $t$ (from January 2020 till October 30th 2026). Two different asset-pricing models are fitted simultaneously across all 100 excess-return series:
+Model estimation is conducted exclusively on the training set using multivariate multiple linear regression via ordinary least squares (OLS). Let $Y_{i,t}$ denote the excess return of stock $i$ ($i = 1, \dots, 100$) at observation $t$ (daily from January 2020 till October 30th 2026). Two different asset-pricing models are fitted simultaneously across all 100 excess-return series:
 
 1. **Reduced Model (CAPM):**
    $$Y_{i,t} = \alpha_i + \beta_{i,\mathrm{Mkt}}\,\mathrm{Mkt\text{-}RF}_t + \varepsilon_{i,t}$$
@@ -250,10 +250,10 @@ Here, $\alpha_i$ is the stock-specific intercept, $\mathrm{Mkt\text{-}RF}_t$, $\
 ### Statistical Inference and Model Comparison
 All hypothesis tests are evaluated at a nominal significance level of 5% ($\alpha_{\mathrm{sig}} = 0.05$):
 
-* **Multivariate Factor Significance (MANOVA):** Using Wilks' $\Lambda$ statistic on the full three-factor model, we test sequentially (Type I sums of squares and cross-products, following the order `Mkt-RF`, `SMB`, `HML`) whether each factor's vector of coefficients differs from zero jointly across all 100 stocks ($H_0: \beta_{1,k} = \dots = \beta_{100,k} = 0$).
+* **Multivariate Factor Significance (MANOVA):** Using Wilks' $\Lambda$ statistic on the full three-factor model, we test sequentially (Type I sums of squares and cross-products, following the order `Mkt-RF`, `SMB`, `HML`) whether each factor's vector of coefficients differs from zero jointly across all 100 stocks ($H_0: \beta_{1,k} = \dots = \beta_{100,k} = 0$). This means that `Mkt-RF` is tested first on its own, `SMB` is tested next given that `Mkt-RF` is already in the model, and HML is tested last given that both `Mkt-RF` and `SMB` are already in the model—with all three tests evaluated regardless of the previous test outcome 
 * **Model Comparison:** To formally assess whether adding the size and value factors improves explanatory power beyond the CAPM, the full model is compared against the reduced model via a multivariate Wilks' $\Lambda$ test for the joint hypothesis:
   $$H_0: \beta_{i,\mathrm{SMB}} = \beta_{i,\mathrm{HML}} = 0 \quad \text{for all } i = 1, \dots, 100.$$
-* **Individual Asset-Level Significance:** As a descriptive complement to the multivariate tests, two-sided $t$-test $p$-values are extracted from each of the 100 individual regressions in the full model, and the number of stocks with $p < 0.05$ is counted for the intercept and each factor. These counts reflect unadjusted marginal tests without formal multiple-testing correction.
+* **Individual Asset-Level Significance:** As a descriptive complement to the multivariate tests, two-sided $t$-test $p$-values are extracted from each of the 100 individual regressions in the full model, and the number of stocks with $p < 0.05$ is counted for the intercept and each factor.
 
 ### Goodness of Fit and Out-of-Sample Evaluation
 In-sample explanatory power of the full model is summarized across the 100 stocks by inspecting the cross-sectional distribution of the individual coefficients of determination ($R^2$) using sample quantiles and the interquartile range (IQR).
@@ -262,7 +262,7 @@ For out-of-sample evaluation, both fitted models are used to generate excess-ret
 
 $$\mathrm{MSE} = \frac{1}{N_{\mathrm{test}} \cdot M} \sum_{t=1}^{N_{\mathrm{test}}} \sum_{i=1}^{M} \left(\hat{Y}_{i,t} - Y_{i,t}\right)^2,$$
 
-where $N_{\mathrm{test}}$ is the number of observations in the test set, $M = 100$ is the number of stocks, $\hat{Y}_{i,t}$ denotes the predicted excess return, and $Y_{i,t}$ is the realized excess return.
+where $N_{\mathrm{test}}$ is the number of observations in the test set (for every day we have exactly one), $M = 100$ is the number of stocks, $\hat{Y}_{i,t}$ denotes the predicted excess return, and $Y_{i,t}$ is the realized excess return.
 
 ### Implementation
 Model estimation, multivariate hypothesis testing, summary diagnostics, and prediction are implemented in R using core functions from the `stats` package (`lm()`, `manova()`, `anova()`, `predict()`, `quantile()`, and `IQR()`).
