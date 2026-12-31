@@ -278,7 +278,7 @@ sector_ret |>
 
 ```
 
-Here, it is visible that the median returns for all portfolios are very close to zero, and all portfolios seem to exhibit relatively fat tails. This is very natural, as financial data tends to be noisy and to exhibit fatter-than-normal tails as well as non-constant variance throughout time, so to speak, volatility regimes. Although this is not the core focus of this study, it is important to keep this in mind when looking at the results later and to give the models enough data to see and potentially learn different behaviors during these regimes.
+Here, it is visible that the median returns for all portfolios are very close to zero, and all portfolios seem to exhibit relatively fat tails. This is very natural, as financial data tends to be noisy and to exhibit fatter-than-normal tails as well as non-constant variance throughout time, so to speak, volatility regimes. A simple method to observe changes in variance trughout time is a rolling standart deviation plot which can be observed in the figure below. Although this is not the core focus of this study, it is important to keep this in mind when looking at the results later and to give the models enough data to see and potentially learn different behaviors during these regimes.
 
 ```{r, echo = FALSE, fig.cap = "Rolling 63 day Market Volatility"}
 # Rolling 63-day annualized market volatility (regimes)
@@ -403,8 +403,7 @@ plot(
   cex  = 0.6,
   col  = "blue",
   xlab = expression(paste("Theoretical ", chi[100]^2, " Quantiles")),
-  ylab = "Robust Squared Mahalanobis Distance (MCD)",
-  main = "Multivariate Tail Check: 100 Stocks (Train)"
+  ylab = "Robust Squared Mahalanobis Distance (MCD)"
 )
 abline(0, 1, col = "red", lwd = 2, lty = 2)
 
