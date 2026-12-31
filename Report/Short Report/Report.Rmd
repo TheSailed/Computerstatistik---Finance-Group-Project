@@ -296,6 +296,29 @@ This visual inspection makes multivariate normality of the assets rather unlikel
 # Outlier handling
 
 # Modelling
+## Methodology
+
+### Train–Test Split and Model Specification
+To evaluate out-of-sample accuracy without look-ahead bias, the chronologically ordered dataset (January 2020 to October 30, 2026) is split sequentially into an 80% training set (till June 18, 2025) and a 20% hold-out test set. On the training set, two nested asset-pricing models are fitted jointly across all $M = 100$ stocks via multivariate ordinary least squares (OLS). Letting $Y_{i,t}$ denote the excess return of stock $i$ on trading day $t$, the reduced model (CAPM) and the full model (Fama–French three-factor model) are
+$$
+\begin{aligned}
+\text{CAPM:} \quad & Y_{i,t} = \alpha_i + \beta_{i,\mathrm{Mkt}}\,\mathrm{Mkt\text{-}RF}_t + \varepsilon_{i,t}, \\
+\text{Fama–French:} \quad & Y_{i,t} = \alpha_i + \beta_{i,\mathrm{Mkt}}\,\mathrm{Mkt\text{-}RF}_t + \beta_{i,\mathrm{SMB}}\,\mathrm{SMB}_t + \beta_{i,\mathrm{HML}}\,\mathrm{HML}_t + \varepsilon_{i,t},
+\end{aligned}
+$$
+where $\alpha_i$ is the intercept, $\mathrm{Mkt\text{-}RF}_t$, $\mathrm{SMB}_t$, and $\mathrm{HML}_t$ are the market, size, and value factors, and $\varepsilon_{i,t}$ is the error term. Because all equations share identical regressors, multivariate OLS yields the same estimates as separate regressions while retaining the cross-equation residual covariance needed for multivariate testing.
+
+### Statistical Inference
+All tests use a nominal significance level of $\alpha_{\mathrm{sig}} = 0.05$. A sequential MANOVA (Type I sums of squares and cross-products; order `Mkt-RF`, `SMB`, `HML`) applies Wilks' $\Lambda$ to test $H_0: \beta_{1,k} = \dots = \beta_{100,k} = 0$ across all stocks, conditioning each factor on prior ones and evaluating all three regardless of preceding outcomes. To compare the full and reduced models, a multivariate Wilks' $\Lambda$ test evaluates $H_0: \beta_{i,\mathrm{SMB}} = \beta_{i,\mathrm{HML}} = 0$ for all $i = 1, \dots, 100$. Descriptively, two-sided $t$-test $p$-values from each stock's full-model regression are extracted to count how many equities satisfy $p < 0.05$ for the intercept and each factor without correcting for multiple testing.
+
+### Goodness of Fit and Out-of-Sample Evaluation
+In-sample fit of the full model is summarized across the 100 stocks via sample quantiles and the interquartile range (IQR) of individual $R^2$ values. Out-of-sample accuracy on the test set is assessed by the pooled Mean Squared Error (MSE):
+$$\mathrm{MSE} = \frac{1}{N_{\mathrm{test}} \cdot M} \sum_{t=1}^{N_{\mathrm{test}}} \sum_{i=1}^{M} \left(\hat{Y}_{i,t} - Y_{i,t}\right)^2,$$
+where $N_{\mathrm{test}}$ is the number of test-set trading days, $M = 100$, and $\hat{Y}_{i,t}$ and $Y_{i,t}$ are the predicted and realized excess returns.
+
+### Cross-Sector Comparison and Implementation
+To examine industry differences in factor exposures, the 100 equities are grouped into their ten predefined sectors of ten stocks each. Full-model training estimates are compared descriptively across sectors using horizontal boxplots, medians, and IQRs.
+All computations use R base functions from `stats` (`lm()`, `manova()`, `anova()`, `predict()`, `quantile()`, `IQR()`, `aggregate()`) and `graphics` (`boxplot()`).
 
 # Ethics, data privacy, bias, and fairness
 

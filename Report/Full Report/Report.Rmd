@@ -264,9 +264,20 @@ $$\mathrm{MSE} = \frac{1}{N_{\mathrm{test}} \cdot M} \sum_{t=1}^{N_{\mathrm{test
 
 where $N_{\mathrm{test}}$ is the number of observations in the test set (for every day we have exactly one), $M = 100$ is the number of stocks, $\hat{Y}_{i,t}$ denotes the predicted excess return, and $Y_{i,t}$ is the realized excess return.
 
+### Cross-Sector Coefficient Comparison
+To examine how factor exposures differ across industries, the 100 equities are grouped into their ten predefined sectors of ten stocks each (see Appendix A). Using the coefficient estimates from the full Fama–French three-factor model fitted on the training set (`Intercept`, `Mkt-RF`, `SMB`, and `HML`), we compare the distribution of each coefficient across sectors descriptively via horizontal side-by-side boxplots, complemented by sector-level medians and interquartile ranges (IQRs).
+
 ### Implementation
 Model estimation, multivariate hypothesis testing, summary diagnostics, and prediction are implemented in R using core functions from the `stats` package (`lm()`, `manova()`, `anova()`, `predict()`, `quantile()`, and `IQR()`).
 
+
+Figure X compares the cross-sectional distribution of the estimated Fama–French three-factor coefficients across the ten industry sectors based on the training-set regressions. Overall, factor exposures vary markedly across sectors and broadly reflect classic economic intuition:
+
+- **Intercept ($\alpha_i$):** For most sectors, median daily intercepts are clustered tightly around zero (roughly within $\pm 0.0002$), consistent with the factors absorbing the bulk of average excess returns. The main exception is *AI & Data*, whose entire distribution lies above zero (median around $0.0005$, upper whisker reaching roughly $0.0026$), indicating persistent positive abnormal returns over the training period relative to the three-factor benchmark. *Utilities & RE* tilts slightly negative, while *Comm. & Ent.* shows the widest dispersion among the remaining sectors. Notable individual outliers appear in *Cons. Discr.* (around $0.0019$) and *Tech HW & SW* (around $-0.0010$).
+- **Market Factor (`Mkt-RF`):** Every stock exhibits a clearly positive market beta (ranging roughly from $0.42$ to $1.72$, which is why zero falls outside the plotted axis range). Defensive sectors display the lowest market sensitivity, led by *Cons. Staples* (median $\approx 0.60$), *Healthcare* ($\approx 0.65$), and *Utilities & RE* ($\approx 0.75$). In contrast, *AI & Data* ($\approx 1.20$), *Financials* ($\approx 1.19$), *Tech HW & SW* ($\approx 1.16$), and *Energy & Oil* ($\approx 1.14$) tend to react more strongly than the broader market. *Industrials* and *Cons. Discr.* sit close to one, though with high individual outliers around $1.40$ and $1.56$, respectively.
+- **Size Factor (`SMB`):** Size loadings separate the sectors less sharply than market betas, which helps explain why a substantial share of individual stocks are not individually significant for `SMB`. *Healthcare* (entirely below zero, median $\approx -0.36$), *Cons. Staples* ($\approx -0.35$), and *Utilities & RE* ($\approx -0.22$) tilt predominantly negative, reflecting large-cap-like co-movement. Conversely, *Energy & Oil* ($\approx 0.16$) and *Cons. Discr.* ($\approx 0.13$, with high outliers up to roughly $0.70$) skew positive, whereas *Financials*, *Tech HW & SW*, *Industrials*, and *Comm. & Ent.* straddle zero fairly closely.
+- **Value Factor (`HML`):** The sharpest cross-sector separation appears in the value factor. *Energy & Oil* stands out with the highest loadings by a wide margin (entirely between roughly $0.96$ and $1.51$, median $\approx 1.18$), followed by *Financials* (entirely positive, median $\approx 0.76$) and *Industrials* (entirely positive, median $\approx 0.52$). On the opposite end, *AI & Data* lies completely below zero (median $\approx -0.41$, reaching down to roughly $-1.02$) and *Tech HW & SW* leans negative ($\approx -0.31$), consistent with strong growth-stock exposure. The remaining sectors cluster closer to zero, with *Comm. & Ent.* again displaying the widest interquartile range.
+ANALYSE GEMINI
 
 # Results (Michele)
 
