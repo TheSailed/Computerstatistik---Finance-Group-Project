@@ -81,7 +81,17 @@ The sum $\alpha + \beta$ governs the persistence of volatility shocks, values cl
 
 ## The Capital Asset Pricing Model(CAPM) (JONI Theoretical summary)
 
-TEST,TEST XD ....
+We want a way to classify uncertainty. 
+We establish that every security comes with a mean and standard deviation, which are known and which all investors agree on.
+We define a utility function $U(E_w,\sigma_w)$, which depends on the expected value and standard deviation of a stock.
+We now have:\par
+$W_t=R_i W_i + W_i$, where $R_i$ are the returns and $W_t,W_i$ the wealth of the investor at point in time $i,t$.
+This makes it possible to rewrite $U$ as $U(E_R,\sigma_R)$. The investor wishes to maximize $U$.\par
+
+We can now consider combinations of stocks, via an *investement oportunity curve* \par
+
+$E_{Rc} = \alpha E_{Ra} + (1-\alpha)E_{Rb}$ \
+$\sigma_{Rc}=\sqrt{\alpha^2 \sigma_{Ra}^2+(1-\alpha)^2\sigma_{Rb}^2+2r_{ab}\alpha(1-\alpha)\sigma_{Ra}\sigma_{Rb}}$
 
 [@sharpe1964]
 
