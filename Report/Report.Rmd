@@ -93,6 +93,8 @@ We can now consider combinations of stocks, via an *investement oportunity curve
 $E_{Rc} = \alpha E_{Ra} + (1-\alpha)E_{Rb}$ \
 $\sigma_{Rc}=\sqrt{\alpha^2 \sigma_{Ra}^2+(1-\alpha)^2\sigma_{Rb}^2+2r_{ab}\alpha(1-\alpha)\sigma_{Ra}\sigma_{Rb}}$
 
+$r_{ab}$ is the correlation coefficient, +1 means investors expect a strong positive relationship between the returns of A and B, 0 means the expect that A and B are uncorrelated, we do not really care about negative values, even tho the model would permit negative values.\par
+We now define P, as a riskless asset. For example P, could be safe government bonds. Furthermore we accept, that investors can borrow and lend as much as they want at the rate of P.
 [@sharpe1964]
 
 ## The Fama/French three factor model ( JULIan Theoretical summary)
