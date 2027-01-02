@@ -57,6 +57,8 @@ load("../../Project_data/Project_data.Rdata")
 set.seed(67)
 ```
 
+# Research Question, scope of project and Ethics
+
 # Data
 
 In the following, we provide insight into the sourcing of the raw data, as well as the transformations and merges applied to create the final datasets used for exploratory data analysis, outlier identification, modeling and model performance evaluation.
@@ -129,19 +131,6 @@ First, we are interested in seeing how the data behaves. Because we deal with 10
 
 ```{r, echo = FALSE, fig.cap = "Boxplot of Daily Excess Returns by Sector in the Train Set"}
 
-sector_abbr <- c(
-  "AI & Data Infrastructure"              = "AI/Data",
-  "Consumer Staples"                      = "Staples",
-  "Healthcare & Biotech"                  = "Health",
-  "Financials & Banking"                  = "Fin",
-  "Technology Hardware & Software"        = "Tech",
-  "Industrials & Aerospace"               = "Ind",
-  "Consumer Discretionary"                = "Disc",
-  "Energy & Oil"                          = "Energy",
-  "Communication Services & Entertainment"  = "Comm",
-  "Utilities & Real Estate"               = "Util/RE"
-)
-
 sector_ret <- ticker_sectors$Sector |>
   unique() |>
   lapply(\(sec) {
@@ -162,7 +151,7 @@ sector_ret |>
 
 Here, it is visible that the median returns for all portfolios are very close to zero, and all portfolios seem to exhibit relatively fat tails. This is very natural, as financial data tends to be noisy and to exhibit fatter-than-normal tails as well as non-constant variance throughout time, so to speak, volatility regimes. A simple method to observe changes in variance trughout time is a rolling standart deviation plot which can be observed in the figure below. Although this is not the core focus of this study, it is important to keep this in mind when looking at the results later and to give the models enough data to see and potentially learn different behaviors during these regimes.
 
-```{r, echo = FALSE, fig.cap = "Rolling 63 day Market Volatility"}
+```{r, echo = FALSE, fig.cap = "Rolling 63 day Market Volatility in the Train Set"}
 # Rolling 63-day annualized market volatility (regimes)
 roll_vol <- rollapply(
   train_data[["Mkt-RF"]],
@@ -293,9 +282,18 @@ abline(0, 1, col = "red", lwd = 2, lty = 2)
 
 This visual inspection makes multivariate normality of the assets rather unlikely, as we exhibit extreme tail deviation from the theoretical quantiles.
 
+# The CAPM and Fama-French Regression models
+
+Warum könne die 2 angewandt werden
+
+was wird gemacht aka formel der Modelle
+
+Warum so 
+
 # Outlier handling
 
 # Modelling
+
 ## Methodology
 
 ### Train–Test Split and Model Specification
@@ -320,6 +318,6 @@ where $N_{\mathrm{test}}$ is the number of test-set trading days, $M = 100$, and
 To examine industry differences in factor exposures, the 100 equities are grouped into their ten predefined sectors of ten stocks each. Full-model training estimates are compared descriptively across sectors using horizontal boxplots, medians, and IQRs.
 All computations use R base functions from `stats` (`lm()`, `manova()`, `anova()`, `predict()`, `quantile()`, `IQR()`, `aggregate()`) and `graphics` (`boxplot()`).
 
-# Ethics, data privacy, bias, and fairness
+
 
 \newpage

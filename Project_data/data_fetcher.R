@@ -33,6 +33,19 @@ tickers <- c(
   "NEE", "DUK", "SO", "AEP", "SRE", "PLD", "AMT", "CCI", "EQIX", "O"
 )
 
+sector_abbr <- c(
+  "AI & Data Infrastructure"              = "AI/Data",
+  "Consumer Staples"                      = "Staples",
+  "Healthcare & Biotech"                  = "Health",
+  "Financials & Banking"                  = "Fin",
+  "Technology Hardware & Software"        = "Tech",
+  "Industrials & Aerospace"               = "Ind",
+  "Consumer Discretionary"                = "Disc",
+  "Energy & Oil"                          = "Energy",
+  "Communication Services & Entertainment"  = "Comm",
+  "Utilities & Real Estate"               = "Util/RE"
+)
+
 
 ticker_sectors <- data.frame(
   Ticker = tickers,
@@ -114,9 +127,9 @@ test_data  <- data[(split_idx + 1):nrow(data), ]
 
 # Save final data ----
 
-#setwd("./Project_data") 
+# setwd("./Project_data") 
 
-#save(data, train_data, test_data, df_prices, ticker_sectors, file = "Project_data.RData")
+#save(data, train_data, test_data, df_prices, ticker_sectors, sector_abbr, file = "Project_data.RData")
 
 
                               

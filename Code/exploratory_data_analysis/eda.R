@@ -9,12 +9,9 @@ if(length(new_packages)) {
 library(zoo)
 library(rrcov)  
 
-
-
 # Load data
 
-setwd("./Project_data")
-load("Project_data.Rdata")
+load("Project_data/Project_data.Rdata")
 
 ## Facorts ## ----
 
@@ -42,19 +39,6 @@ train_data[factor_cols] |>
 
 # Average sector portfolio excesss returns and boxplot of returns by sector
 
-sector_abbr <- c(
-  "AI & Data Infrastructure"              = "AI/Data",
-  "Consumer Staples"                      = "Staples",
-  "Healthcare & Biotech"                  = "Health",
-  "Financials & Banking"                  = "Fin",
-  "Technology Hardware & Software"        = "Tech",
-  "Industrials & Aerospace"               = "Ind",
-  "Consumer Discretionary"                = "Disc",
-  "Energy & Oil"                          = "Energy",
-  "Communication Services & Entertainment"  = "Comm",
-  "Utilities & Real Estate"               = "Util/RE"
-)
-
 sector_ret <- ticker_sectors$Sector |>
   unique() |>
   lapply(\(sec) {
@@ -71,7 +55,6 @@ sector_ret |>
     main = "Daily Excess Returns by Sector (Train Set)",
     ylab = "Excess Return"
   )
-
 
 
 # Deviation from normaility of individual fama french factors using
