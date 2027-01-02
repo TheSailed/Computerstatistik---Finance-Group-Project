@@ -93,8 +93,21 @@ We can now consider combinations of stocks, via an *investement oportunity curve
 $E_{Rc} = \alpha E_{Ra} + (1-\alpha)E_{Rb}$ \
 $\sigma_{Rc}=\sqrt{\alpha^2 \sigma_{Ra}^2+(1-\alpha)^2\sigma_{Rb}^2+2r_{ab}\alpha(1-\alpha)\sigma_{Ra}\sigma_{Rb}}$
 
-$r_{ab}$ is the correlation coefficient, +1 means investors expect a strong positive relationship between the returns of A and B, 0 means the expect that A and B are uncorrelated, we do not really care about negative values, even tho the model would permit negative values.\par
-We now define P, as a riskless asset. For example P, could be safe government bonds. Furthermore we accept, that investors can borrow and lend as much as they want at the rate of P.
+$r_{ab}$ is the correlation coefficient, +1 means investors expect a strong positive relationship between the returns of A and B, 0 means they expect that A and B are uncorrelated, we do not really care about negative values, even tho the model would permit negative values.\par
+We now define P, as a riskless asset. For example P, could be safe government bonds. Furthermore we accept, that investors can borrow and lend as much money as they want at the rate of P.
+
+We can now formulate our Expected value and standard deviation for our riskless asset P and a basket of stocks A.
+
+$E_{Rc} = \alpha E_{Rp} + (1-\alpha)E_{Ra}$
+
+
+$\sigma_{Rc}=\sqrt{\alpha^2 \sigma_{Rp}^2+(1-\alpha)^2\sigma_{Ra}^2+2r_{pa}\alpha(1-\alpha)\sigma_{Rp}\sigma_{Ra}}$
+
+We now establish, that when looking at the utility of different baskets of stocks there is always one, which dominates all the other baskets. We can now draw a line from P to the optimal basket. All points on this line consit of a combination of the optimal basket plus investments in secure assets. By allowing negative values for secure investments we allow to invest borrowed money in the optimal basket. Every point on this line is now optimal and has only to do with investor preferences regarding risk tolerance. Under market clearing conditions this leads to more viable candidates for optimal baskets, because the increased demand in the optimal basket leads to increasing prices for the optimal basket, while formally not optimal baskets become more efficient as they fall in price, making them efficient in return.
+
+Because of the continuity of the curve which gives a combination of riskfree assets and the optimal basket and they definition of the optimal basket(this point must lie on the capital market line), we know that the curve must be tangent to the capital market line. From here one can show that the linear relationship $\sigma_R = s(E_R -R)$ holds. With this knowlege we can use linear regression for the standard deviation with explaining variables $E_R$ and R. 
+
+We expect that the price of an asset usually moves to a certain degree with the market. We call this risk which is dependent on the market systematic risk. This risk can not be reduced by diversifying our portfolio.
 [@sharpe1964]
 
 ## The Fama/French three factor model ( JULIan Theoretical summary)
