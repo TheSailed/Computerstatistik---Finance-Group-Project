@@ -57,7 +57,16 @@ load("../../Project_data/Project_data.Rdata")
 set.seed(67)
 ```
 
-# Research Question, scope of project and Ethics
+# Research Question, Scope of Project, and Ethics
+
+The aim of this project is to analyse returns of 100 equities across 10 industry sectors over multiple years. We want to reproduce findings from the financial literature (such as [@sharpe1964] and [@fama1993]) and deepen the analysis using robust regression techniques, specifically M- and MM-estimators to examine how influential observations affect the models. Finally, we investigate how industry sectors relate to individual factors and how much return variability simple and intuitive models can explain.
+
+## Ethics
+
+- **Data & licensing:** Historical market and factor data are used strictly for academic analysis under applicable source terms, with no personally identifiable information or human subjects.
+- **Bias & integrity:** Sample construction (e.g., survivorship, delistings, alignment) is documented, and both OLS and robust results are reported transparently without selective outlier removal.
+- **Scope & misuse:** Results are descriptive and exploratory rather than investment advice, avoiding over-interpretation of tail or leverage effects as causal or actionable trading signals.
+
 
 # Data
 

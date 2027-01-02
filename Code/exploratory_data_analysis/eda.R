@@ -13,9 +13,9 @@ library(rrcov)
 
 load("Project_data/Project_data.Rdata")
 
-## Facorts ## ----
+# Facorts ## ----
 
-# Factor summary (annualized mean, annualized SD, min, max)
+# Factor summary of train data (annualized mean, annualized SD, min, max)
 
 factor_cols <- c("Mkt-RF", "SMB", "HML")
 
@@ -37,7 +37,7 @@ train_data[factor_cols] |>
   round(3) |>
   print()
 
-# Average sector portfolio excesss returns and boxplot of returns by sector
+# Average sector portfolio excesss returns and boxplot of returns by sector ----
 
 sector_ret <- ticker_sectors$Sector |>
   unique() |>
@@ -52,12 +52,12 @@ sector_ret |>
     las = 2,
     cex.axis = 0.85,
     col = "lightgray",
-    main = "Daily Excess Returns by Sector (Train Set)",
+    main = "Daily Excess Returns by Sector in the Train Set",
     ylab = "Excess Return"
   )
 
 
-# Deviation from normaility of individual fama french factors using
+# Deviation from normaility of individual fama french factors using -----
 # mean and sample sd as true underlying parameter estiamtor
 
 old_par <- par(mfrow = c(1, 3), mar = c(4, 4, 3, 1))
@@ -92,7 +92,7 @@ factor_cols |>
 
 par(old_par)
 
-## Relationships & Confounders ## ----
+# Relationships & Confounders ----
 
 # Linear Relationships: Sector vs. FF-3 factor correlations
 sector_mat <- ticker_sectors$Sector |>
@@ -109,7 +109,7 @@ cbind(sector_mat, train_data[factor_cols]) |>
   round(3) |>
   print()
 
-# Rolling 63-day annualized market volatility (regimes)
+# Rolling 63-day annualized market volatility
 roll_vol <- rollapply(
   train_data[["Mkt-RF"]],
   width = 63,
@@ -124,12 +124,12 @@ plot(
   type = "l",
   col = "blue",
   lwd = 2,
-  main = "Rolling 63 day Market Volatility",
+  main = "Rolling 63 day Market Volatility on the Train Set",
   xlab = "Date",
   ylab = "Annualized SD"
 )
 
-##MCD Robust Mahalanobis QQ-Plot (100 Stocks on train data) ## ----
+# MCD Robust Mahalanobis QQ-Plot 100 Stocks on train data## ----
 
 asset_cols  <- setdiff(names(train_data), c("Date", factor_cols))
 
@@ -161,45 +161,4 @@ plot(
   main = "Multivariate Tail Check: 100 Stocks (Train)"
 )
 abline(0, 1, col = "red", lwd = 2, lty = 2)
-
-
-## Uncertainty: Annualized Mean Excess Return (95% CI, Train) ## ----
-
-sector_ci <- ticker_sectors$Sector |>
-  unique() |>
-  lapply(\(sec) {
-    cols <- ticker_sectors$Ticker[ticker_sectors$Sector == sec]
-    r    <- train_data[cols] |> rowMeans() * 252
-    se   <- sd(r) / sqrt(length(r))
-    data.frame(
-      abbr  = sector_abbr[[sec]],
-      mean  = mean(r),
-      lower = mean(r) - 1.96 * se,
-      upper = mean(r) + 1.96 * se,
-      stringsAsFactors = FALSE
-    )
-  }) |>
-  do.call(what = rbind)
-
-ord <- order(sector_ci$mean)
-ci  <- sector_ci[ord, ]
-y   <- seq_len(nrow(ci))
-
-old_par <- par(mar = c(5, 7, 3, 2))
-plot(
-  ci$mean,
-  y,
-  xlim = range(c(ci$lower, ci$upper, 0)),
-  yaxt = "n",
-  pch  = 16,
-  col  = "steelblue",
-  xlab = "Annualized Mean Excess Return",
-  ylab = "",
-  main = "Sector Excess Returns (95% CI)"
-)
-axis(2, at = y, labels = ci$abbr, las = 1, cex.axis = 0.9)
-abline(v = 0, lty = 2, col = "gray50")
-arrows(ci$lower, y, ci$upper, y, angle = 90, code = 3, length = 0.06, col = "steelblue", lwd = 1.5)
-par(old_par)
-
 

@@ -1,5 +1,5 @@
 ---
-title: "Datapitch - Finance"
+title: "Computerstatistics - Finance"
 author: |
   Anton Pühringer - 12414573 \newline
   Maximilian Trentini - 11916686 \newline
@@ -12,10 +12,14 @@ output:
     theme: "Madrid"
     colortheme: "dolphin"
     fonttheme: "structurebold"
+    slide_level: 2
+    toc: true
 classoption: "aspectratio=169"
 header-includes:
   - \def\insertshortauthor{Group 4}
+  - \AtBeginSection[]{\begin{frame}{}\tableofcontents[currentsection]\end{frame}}
 ---
+
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = FALSE)
@@ -29,11 +33,16 @@ load("../../Project_data/Project_data.Rdata")
 set.seed(67)
 ```
 
-## Agenda
+
+
+# Focus and research goal
+\framesubtitle{Project scope}
+
+## Focus and research goal^
 
 - Focus and research goal
 
-- Data sources, sourcing, and creation of a usable data frame
+- Data
 
 - Exploratory data analysis
 
@@ -47,12 +56,14 @@ set.seed(67)
 
 - Summary and conclusion
 
-- **References** (sources, data periods, and licenses)
+- **References**
 
-## Data
+# Data
+
+## Stock Price Data
 \framesubtitle{Sourcing, handling, and creation of the dataset}
 
-- Daily adjusted closing prices of 100 equities across 10 industry sectors sourced from Jan 1, 2020 - Oct 30, 2026.
+- Daily adjusted closing prices of 100 equities across 10 industry sectors sourced from Jan 1, 2020 - Oct 30, 2026 pulled from Yahoo! Finance using `quantmod`.
 
 \scriptsize
 ```{r, echo=FALSE}
@@ -92,10 +103,10 @@ knitr::kable(
 ```
 \normalsize
 
-## Data (cont.)
+## Fama-French, Risk-Free rate of return and stock return data
 \framesubtitle{Sourcing, handling, and creation of the dataset}
 
-- Daily Fama-French 3-Factor(MKR-RF, SMB, HML) data and risk-free rate of return data sourced from Jan 1, 2020 - Oct 30, 2026.
+- Daily Fama-French 3-Factor(MKR-RF, SMB, HML) data and risk-free rate of return data sourced from Jan 1, 2020 - Oct 30, 2026 pulled from Keneth R. French data library using package `frenchdata`.
 
 - Adjusted closing prices are transformed into returns. The return of company $j$ at time $t$ is given by $r_{t,j} = \frac{P_{t,j}}{P_{t-1,j}} - 1$, where $P_{t,j}$ denotes the adjusted closing price of asset $j$ on day $t$ of the sampling period.
 
@@ -103,25 +114,17 @@ knitr::kable(
 
 - The final dataset is then split into training and test sets with an $80\% / 20\%$ split.
 
+- Due to own creation of datasets no missing values are encountered as start, end date and equties have been selected in appropriate mannaer.
+
+# Exploratory Data Analysis
+
 ## Exploratory Data Analysis
 \framesubtitle{Sector Return Distributions}
 
-- The boxplot of equal-weighted sector portfolios hints towards univariate fat tails in the data.
+- Box plot of equal-weighted sector portfolios hints towards univariate fat tails in the train data.
 
-```{r, echo = FALSE, fig.height = 3, fig.width = 7, out.width = "85%", fig.align = "center"}
-sector_abbr <- c(
-  "AI & Data Infrastructure"              = "AI/Data",
-  "Consumer Staples"                      = "Staples",
-  "Healthcare & Biotech"                  = "Health",
-  "Financials & Banking"                  = "Fin",
-  "Technology Hardware & Software"        = "Tech",
-  "Industrials & Aerospace"               = "Ind",
-  "Consumer Discretionary"                = "Disc",
-  "Energy & Oil"                          = "Energy",
-  "Communication Services & Entertainment"  = "Comm",
-  "Utilities & Real Estate"               = "Util/RE"
-)
-
+```{r, echo = FALSE, fig.height = 3.8, fig.width = 7.5, out.width = "92%", fig.align = "center"}
+op <- par(mar = c(6, 4.5, 0.5, 0.5))
 sector_ret <- ticker_sectors$Sector |>
   unique() |>
   lapply(\(sec) {
@@ -135,18 +138,17 @@ sector_ret |>
     las = 2,
     cex.axis = 0.85,
     col = "lightgray",
-    ylab = "Excess Return",
-    main = "Boxplot of Daily Excess Returns by Sector in the Train Set"
+    ylab = "Excess Return"
   )
+par(op)
 ```
 
 ## Exploratory Data Analysis
 \framesubtitle{Market Volatility Clustering}
 
-- Variance and standard deviation of the market return exhibit clustered behavior.
+- Variance and standard deviation of the market return exhibit clustered behaviour.
 
 ```{r,echo = FALSE, fig.height = 3, fig.width = 7, out.width = "85%", fig.align = "center"}
-# Rolling 63-day annualized market volatility (regimes)
 roll_vol <- rollapply(
   train_data[["Mkt-RF"]],
   width = 63,
@@ -163,7 +165,7 @@ plot(
   lwd = 2,
   xlab = "Date",
   ylab = "Annualized SD",
-  main = "Rolling 63-Day Market Volatility"
+  main = "Rolling 63-Day Market Volatility in train data"
 )
 
 ```
@@ -212,10 +214,10 @@ par(old_par)
 ## Exploratory Data Analysis
 \framesubtitle{Multivariate Normality Check}
 
-- Squared Mahalanobis distance of equity excess returns suggests deviation from joint normality.
+- Squared Mahalanobis distance of equity excess returns suggests deviation from joint normality in train data.
 
-```{r, echo = FALSE, fig.height = 3, fig.width = 7, out.width = "85%", fig.align = "center"}
-
+```{r, echo = FALSE, fig.height = 3.2, fig.width = 7.5, out.width = "92%", fig.align = "center"}
+op <- par(mar = c(6, 4.5, 0.5, 0.5))
 asset_cols  <- setdiff(names(train_data), c("Date", factor_cols))
 
 R_mat <- train_data[asset_cols] |> as.matrix()
@@ -242,17 +244,16 @@ plot(
   cex  = 0.6,
   col  = "blue",
   xlab = expression(paste("Theoretical ", chi[100]^2, " Quantiles")),
-  ylab = "Robust Squared Mahalanobis Distance (MCD)",
-  main = "Robust Multivariate Q-Q Plot of Daily Stock Returns in the Train Data"
+  ylab = "Mahalanobis Distance (MCD)"
 )
 abline(0, 1, col = "red", lwd = 2, lty = 2)
-
+par(op)
 ```
 
 ## Exploratory Data Analysis
 \framesubtitle{Factor Correlations}
 
-- Correlation still suggests that there is a linear link between individual excess asset returns and the Fama-French factors.
+- Correlation in the train data still suggests that there is a linear link between individual excess asset returns and the Fama-French factors.
 
 \scriptsize
 
@@ -282,6 +283,8 @@ knitr::kable(
 
 ## Why can we still use linear models
 
+
+# References
 ## References
 \footnotesize
 

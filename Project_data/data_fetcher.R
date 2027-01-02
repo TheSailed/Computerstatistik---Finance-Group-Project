@@ -8,7 +8,7 @@ if(length(new_packages)) {
 library(quantmod)
 library(frenchdata)  
 
-## Selected Equities --------
+## Selected Equities, secorts and abbriviations --------
 
 tickers <- c(
   # 1. AI & Data Infrastructure
@@ -107,7 +107,6 @@ for (col in factor_cols) {
 ff <- ff_3_daily[ff_3_daily$Date >= 
                    as.Date(start_date) & ff_3_daily$Date <= as.Date(end_date), ]
 rownames(ff) <- NULL
-
 
 
 ## Create Final data frame and train and test split -----
